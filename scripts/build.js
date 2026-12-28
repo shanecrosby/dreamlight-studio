@@ -5,7 +5,7 @@ const sources=['animations.js','protocol.js','studio-state.js','native-presets.j
 const parts=[];
 for(const name of sources){
   let source=await readFile(new URL('../src/'+name,import.meta.url),'utf8');
-  source=source.replace(/^import \{[^\n]+\} from '\.\/[^']+';\s*$/gm,'').replace(/^export (?=(?:const|function|class) )/gm,'');
+  source=source.replace(/^import \{[^\n]+\} from '\.\/[^']+';\s*$/gm,'').replace(/^export (?=(?:const|(?:async )?function|class) )/gm,'');
   if (/^\s*(import|export)\s/m.test(source)) throw new Error('Unsupported module syntax in '+name);
   parts.push('// '+name+'\n'+source);
 }
