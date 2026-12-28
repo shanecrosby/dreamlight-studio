@@ -12,7 +12,7 @@ The protocol was experimentally tested on a Mirabella Genio Pixel LED Ambient Ba
 
 - Sixteen animation types with contextual direction, segmentation and variant controls.
 - Speed and brightness sliders, editable and reorderable palettes of one to eight colours (minimum is provisional).
-- Load the current compatible scene, explicit live preview, browser-local named presets and built-in scene selection.
+- Load the current compatible scene, explicit live preview, server-backed native scene presets and built-in scene selection.
 - Power control, theme-aware responsive frontend and graphical configuration.
 - No runtime dependencies, no direct connection to Tuya services.
 
@@ -49,7 +49,7 @@ Refresh the browser after changing the resource; if needed append a version quer
 
 The card attempts to decode the current custom scene once available. Load current scene explicitly to replace the draft with a fresh entity value. Unsupported built-in or unknown payloads are not decoded. Changes to controls are local to the draft; Preview on light sends the generated value via `text.set_value`. It does not automatically turn on the light or change its mode. If necessary, enable scene mode on the device first. Power and built-in scene controls send their own explicit Home Assistant service calls.
 
-Presets are stored in browser localStorage, scoped to the scene entity ID, not synchronised across browsers or devices. Loading a preset edits the draft; preview applies it. Clearing browser storage removes presets.
+Presets are persistent native Home Assistant scenes, shared across browsers and included in normal configuration backups. Save new creates a scene, Load for editing replaces the draft, Activate calls scene.turn_on, and Update selected replaces the selected scene with the current draft and name after confirmation. Delete requires confirmation; existing automation references may break. Refresh presets retries discovery. The card discovers scenes by the dreamlight_studio_ configuration ID prefix, verifies that they contain only the configured Scene text entity with a compatible payload, and rechecks ownership and changes before update/delete. Existing scenes created outside the card are not imported automatically. If a device entity is renamed, its stored scenes may need manual repair. No browser-local preset migration is provided for the unreleased prototype. Scene configuration API access may require administrator privileges; non-admin discovery and management have not been verified. Scene activation through Home Assistant remains subject to entity permissions. Native scene creation requires writable scenes.yaml and the standard scene configuration API. The API is an internal frontend API and could change in future Home Assistant versions.
 
 The on-screen gradient is an approximate palette representation, not a simulation of the physical animation. Service success is not confirmation of hardware behaviour.
 
@@ -61,4 +61,4 @@ See [protocol documentation](docs/protocol.md) for evidence, assumptions and lim
 
 ## Roadmap
 
-Browser and hardware validation, accessibility and older iPad testing, HACS packaging/release workflow, and optional server-backed presets.
+Browser and hardware validation, accessibility and older iPad testing, HACS packaging/release workflow.
