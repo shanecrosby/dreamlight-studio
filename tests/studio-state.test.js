@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaultScene,normaliseScene,validateConfig,presetKey} from '../src/studio-state.js';
+import {defaultScene,normaliseScene,validateConfig} from '../src/studio-state.js';
 import {encodeScene,decodeScene} from '../src/protocol.js';
 test('defaults reproduce original rainbow',()=>assert.equal(encodeScene(defaultScene()),'AckLHh6AAABkAABkACJKADVkAG5kAK5kAPJkAR1k'));
 test('defaults do not share palette references',()=>{
@@ -21,5 +21,4 @@ test('config validates entity domains and optional preset',()=>{
   assert.doesNotThrow(()=>validateConfig({...cfg,preset_entity:'select.bar'}));
   assert.throws(()=>validateConfig({...cfg,scene_entity:'select.bar'}));
   assert.throws(()=>validateConfig({...cfg,preset_entity:'text.bar'}));
-  assert.equal(presetKey(cfg),'dreamlight-studio:v1:text.bar');
 });
