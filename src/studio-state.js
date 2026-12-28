@@ -21,3 +21,9 @@ export function validateConfig(config) {
   if (config.preset_entity && !/^select\.[a-z0-9_]+$/.test(config.preset_entity))
     throw new Error('preset_entity must be a select entity');
 }
+
+// A select can have no matching current option while still accepting commands.
+export function canSelectBuiltin(preset, busy = false) {
+  return !busy && !!preset && preset.state !== 'unavailable' &&
+    Array.isArray(preset.attributes?.options) && preset.attributes.options.length > 0;
+}
