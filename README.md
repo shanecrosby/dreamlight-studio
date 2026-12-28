@@ -4,7 +4,7 @@ A Home Assistant Lovelace custom card for editing Tuya Dreamlight animations loc
 
 ## Status
 
-Early testing release. Marketplace installation and initial card functionality were tested on the original Mirabella device with v0.2.0. The v0.3.0 interface changes still require browser and device validation.
+Early testing release. Marketplace installation and initial card functionality were tested on the original Mirabella device with v0.2.0. The v0.3.0 interface was tested successfully, including LCARS text stability. The new v0.4.0 popup, scrolling and native configuration form still require validation.
 
 The protocol was experimentally tested on a Mirabella Genio Pixel LED Ambient Bar using the Tuya Local `dreamlight_rgb_strip` profile. Other devices may use different protocols. The card itself requires browser and hardware validation.
 
@@ -13,7 +13,8 @@ The protocol was experimentally tested on a Mirabella Genio Pixel LED Ambient Ba
 - Sixteen animation types with contextual direction, segmentation and variant controls.
 - Speed and brightness sliders, gradient hue and saturation controls, editable and reorderable palettes of one to eight colours (minimum is provisional).
 - Load the current compatible scene, explicit live preview, server-backed native scene presets and built-in scene selection.
-- Power control, theme-aware responsive frontend and graphical configuration.
+- Power control, theme-aware responsive frontend and native Home Assistant graphical configuration.
+- Scrollable popup editor launched by dashboard actions, without Browser Mod.
 - No runtime dependencies, no direct connection to Tuya services.
 
 The card uses existing Home Assistant entities. Enable the Scene text entity in Tuya Local if disabled. Built-in scene select is optional.
@@ -59,6 +60,29 @@ Requires Node.js 22 or later for the build; no npm dependencies.
 
 Refresh the browser after changing the resource; if needed append a version query parameter to the resource URL.
 
+## Launch as a popup
+
+The installed JavaScript dashboard resource registers a local browser action. The full Dreamlight Studio card does not need to be present on the dashboard. Configure a button or another card that supports `fire-dom-event` and emits Home Assistant's `ll-custom` event:
+
+```yaml
+type: button
+entity: light.example_pixel_bar
+name: Pixel Bar
+tap_action:
+  action: toggle
+hold_action:
+  action: fire-dom-event
+  dreamlight_studio:
+    name: Dreamlight Studio
+    light_entity: light.example_pixel_bar
+    scene_entity: text.example_pixel_bar_scene
+    preset_entity: select.example_pixel_bar_scene
+```
+
+The popup is local to the browser that triggered the action; no service, backend component or Browser Mod is needed. The resource must already be loaded by Lovelace. The editor uses the browser's native modal dialog, copies theme variables from the trigger, and scrolls internally. Close using the Close button or Escape. Browsers without HTML dialog support (including some older iPads) should use the standalone card instead. Not every third-party card supports the custom action; consult its action documentation. Theme-specific styling beyond CSS variables (such as UIX classes on a dashboard card) does not automatically transfer into a popup.
+
+The standalone card remains supported. Panel views are detected by their frontend element; if a custom layout clips the editor, set `scroll: true` in the card configuration to opt into internal viewport scrolling. Both modes use the same scene editor and native presets.
+
 ## Usage
 
 The card attempts to decode the current custom scene once available. Load current scene explicitly to replace the draft with a fresh entity value. Unsupported built-in or unknown payloads are not decoded. Changes to controls are local to the draft; Preview on light sends the generated value via `text.set_value`. It does not automatically turn on the light or change its mode. If necessary, enable scene mode on the device first. Power and built-in scene controls send their own explicit Home Assistant service calls.
@@ -79,4 +103,4 @@ Browser and hardware validation, accessibility and older iPad testing, and event
 
 ## Publishing a release
 
-After merging the desired changes into main, ensure CI passes and package.json has the intended version. Open Actions → Publish Marketplace release → Run workflow on main, entering the matching tag (for example v0.3.0). The workflow validates metadata, tests and builds the checked-out commit, then creates a GitHub release with the raw JavaScript asset. It refuses existing tags/releases. This is a deliberate manual publishing gate; merging a PR does not publish a release automatically. Increment the package version before subsequent releases.
+After merging the desired changes into main, ensure CI passes and package.json has the intended version. Open Actions → Publish Marketplace release → Run workflow on main, entering the matching tag (for example v0.4.0). The workflow validates metadata, tests and builds the checked-out commit, then creates a GitHub release with the raw JavaScript asset. It refuses existing tags/releases. This is a deliberate manual publishing gate; merging a PR does not publish a release automatically. Increment the package version before subsequent releases.
