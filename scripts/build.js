@@ -1,7 +1,7 @@
 // Bundle the deliberately small, dependency-free module graph in dependency order.
 // Only named exports and single-line local named imports are supported.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-const sources=['animations.js','protocol.js','studio-state.js','styles.js','dreamlight-studio-editor.js','dreamlight-studio-card.js'];
+const sources=['animations.js','protocol.js','studio-state.js','native-presets.js','styles.js','dreamlight-studio-editor.js','dreamlight-studio-card.js'];
 const parts=[];
 for(const name of sources){
   let source=await readFile(new URL('../src/'+name,import.meta.url),'utf8');
