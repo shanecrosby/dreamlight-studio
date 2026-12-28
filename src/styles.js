@@ -2,10 +2,12 @@ export const styles = `
 :host { display:block; color:var(--primary-text-color,#222); }
 ha-card { overflow:hidden; color:var(--primary-text-color,#222); }
 :host([viewport-scroll]) ha-card { max-height:var(--studio-available-height,calc(100vh - 100px)); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
-:host([dialog-mode]) ha-card { background:transparent; border:0; box-shadow:none; }
+:host([dialog-mode]) { font-family:var(--studio-dialog-font,inherit); color-scheme:inherit; }
+:host([dialog-mode]) ha-card { background:transparent; border:0; box-shadow:none; font-family:inherit; }
+:host([dialog-mode]) select option { background:var(--card-background-color,var(--secondary-background-color,Canvas)); color:var(--primary-text-color,CanvasText); }
 :host([dialog-mode]) h2[hidden] { display:none; }
 h2 { font-size:var(--ha-card-header-font-size,22px); font-weight:500; margin:0; padding:16px 16px 0; color:var(--ha-card-header-color,var(--primary-text-color)); }
-h3 { font-size:16px; margin:0; font-weight:600; }
+h3 { overflow-wrap:anywhere; font-size:16px; margin:0; font-weight:600; }
 .body { display:grid; gap:16px; padding:16px; max-width:760px; margin:0 auto; box-sizing:border-box; }
 .device-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .section { display:grid; gap:12px; min-width:0; padding-top:14px; border-top:1px solid var(--secondary-text-color,#888); }
@@ -13,7 +15,7 @@ h3 { font-size:16px; margin:0; font-weight:600; }
 .field { display:grid; gap:6px; min-width:0; font-size:14px; }
 .actions { display:flex; flex-wrap:wrap; align-items:end; gap:8px; }
 .actions .field { flex:1 1 180px; }
-button,select,input { font:inherit; box-sizing:border-box; color:inherit; }
+button,select,input { font:inherit; box-sizing:border-box; color:inherit; color-scheme:inherit; }
 button,select,input[type=text] { padding:8px 12px; min-height:40px; border:1px solid var(--secondary-text-color,#888); border-radius:6px; background:var(--secondary-background-color,var(--card-background-color,#fff)); }
 select,input[type=text] { width:100%; }
 button { cursor:pointer; }
