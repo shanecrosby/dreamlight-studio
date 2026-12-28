@@ -1,6 +1,6 @@
 import { animations } from './animations.js';
 import { encodeScene, decodeScene } from './protocol.js';
-import { DreamlightStudioEditor } from './dreamlight-studio-editor.js';
+import { installStudioDialogListener } from './dialog.js';
 import { normaliseScene, defaultScene, validateConfig } from './studio-state.js';
 import { discoverPresets, createNativePreset, updateNativePreset, deleteNativePreset } from './native-presets.js';
 import { styles } from './styles.js';
@@ -58,7 +58,42 @@ export class DreamlightStudioCard extends HTMLElement {
     this._presetGeneration = 0;
     this._debugOpen = false;
   }
-  static getConfigElement() { return document.createElement('dreamlight-studio-editor'); }
+  static getConfigForm() {
+    return {
+      schema:[
+        {name:'name',selector:{text:{}}},
+        {name:'light_entity',required:true,selector:{entity:{filter:[{domain:'light'}]}}},
+        {name:'scene_entity',required:true,selector:{entity:{filter:[{domain:'text'}]}}},
+        {name:'preset_entity',selector:{entity:{filter:[{domain:'select'}]}}},
+        {name:'scroll',selector:{boolean:{}}}
+      ],
+      computeLabel:field=>({name:'Card name',light_entity:'Light entity',scene_entity:'Scene text entity',preset_entity:'Built-in scene select (optional)',scroll:'Enable viewport scrolling'}[field.name]),
+      computeHelper:field=>field.name==='scroll'?'Enable internal scrolling if your dashboard clips the card. Panel views are detected automatically.':undefined
+    };
+  }
+  connectedCallback() {
+    this._onViewportResize=()=>this._updateScroll();
+    window.addEventListener('resize',this._onViewportResize);
+    window.visualViewport?.addEventListener('resize',this._onViewportResize);
+    this._updateScroll();
+    requestAnimationFrame(()=>{if(this.isConnected)this._updateScroll();});
+  }
+  disconnectedCallback() {
+    window.removeEventListener('resize',this._onViewportResize);
+    window.visualViewport?.removeEventListener('resize',this._onViewportResize);
+  }
+  _updateScroll() {
+    let panel=false;
+    for(let node=this;node;node=node.parentElement || node.getRootNode?.().host) {
+      if(node.localName==='hui-panel-view') {panel=true;break;}
+    }
+    const enabled=!this._config?.dialog_mode && (this._config?.scroll===true || panel);
+    this.toggleAttribute('viewport-scroll',enabled);
+    if(enabled) {
+      const viewport=window.visualViewport?.height || window.innerHeight;
+      this.style.setProperty('--studio-available-height',Math.max(120,Math.floor(viewport-Math.max(0,this.getBoundingClientRect().top)-12))+'px');
+    }
+  }
   static getStubConfig() { return {name:'Dreamlight Studio',light_entity:'',scene_entity:''}; }
   setConfig(config) {
     validateConfig(config);
@@ -78,6 +113,7 @@ export class DreamlightStudioCard extends HTMLElement {
       this._tryInitialise();
     }
     this._render();
+    if(this.isConnected)this._updateScroll();
     this._checkPresets();
   }
   set hass(hass) {
@@ -271,6 +307,8 @@ export class DreamlightStudioCard extends HTMLElement {
       root.replaceChildren(el('style',styles),this._card);
     }
     this._heading.textContent=this._config.name || 'Dreamlight Studio';
+    this._heading.hidden=Boolean(this._config.dialog_mode);
+    this.toggleAttribute('dialog-mode',Boolean(this._config.dialog_mode));
     const body=this._body;
     body.replaceChildren();
     this._deviceStatus = el('div',null,{class:'muted'});
@@ -383,8 +421,8 @@ export class DreamlightStudioCard extends HTMLElement {
     this._refreshDevice();
   }
 }
-if (!customElements.get('dreamlight-studio-editor')) customElements.define('dreamlight-studio-editor',DreamlightStudioEditor);
 if (!customElements.get('dreamlight-studio-card')) customElements.define('dreamlight-studio-card',DreamlightStudioCard);
+installStudioDialogListener();
 window.customCards = window.customCards || [];
 if (!window.customCards.some(c=>c.type==='dreamlight-studio-card')) window.customCards.push({
   type:'dreamlight-studio-card',name:'Dreamlight Studio',description:'Edit compatible Tuya Dreamlight scenes locally.',preview:false
