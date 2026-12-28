@@ -4,7 +4,7 @@ A Home Assistant Lovelace custom card for editing Tuya Dreamlight animations loc
 
 ## Status
 
-Initial frontend prototype, intended for manual installation and device testing. No HACS release yet.
+Early testing prototype. Marketplace installation is available once the first GitHub release is published. The card has not yet completed frontend and device testing.
 
 The protocol was experimentally tested on a Mirabella Genio Pixel LED Ambient Bar using the Tuya Local `dreamlight_rgb_strip` profile. Other devices may use different protocols. The card itself requires browser and hardware validation.
 
@@ -17,6 +17,20 @@ The protocol was experimentally tested on a Mirabella Genio Pixel LED Ambient Ba
 - No runtime dependencies, no direct connection to Tuya services.
 
 The card uses existing Home Assistant entities. Enable the Scene text entity in Tuya Local if disabled. Built-in scene select is optional.
+
+## Home Assistant Marketplace installation
+
+Requires Home Assistant 2026.11 or later, a GitHub connection in Marketplace, and an existing compatible Tuya Local device.
+
+1. Open Settings → Marketplace → Add from link.
+2. Enter `https://github.com/shanecrosby/dreamlight-studio` and select Add.
+3. If asked for a type, choose Dashboard.
+4. Open Dreamlight Studio and install the published version.
+5. Reload your browser, then add Dreamlight Studio from the card picker or use the YAML configuration below.
+
+Marketplace installs the JavaScript at `/local/community/dreamlight-studio/dreamlight-studio-card.js` and registers the module resource automatically, unless resources are managed in YAML. In that case follow the resource instructions in the installation dialog. Remove any older manually registered copy of the same card to avoid duplicate resources.
+
+The root `hacs.json` filename is retained because it is the official Marketplace metadata format. See [dashboard packaging documentation](https://contributors.home-assistant.io/marketplace/guides/dashboard/).
 
 ## Manual installation
 
@@ -61,4 +75,8 @@ See [protocol documentation](docs/protocol.md) for evidence, assumptions and lim
 
 ## Roadmap
 
-Browser and hardware validation, accessibility and older iPad testing, HACS packaging/release workflow.
+Browser and hardware validation, accessibility and older iPad testing, and eventual Marketplace catalogue submission.
+
+## Publishing a release
+
+After merging the desired changes into main, ensure CI passes and package.json has the intended version. Open Actions → Publish Marketplace release → Run workflow on main, entering the matching tag (for example v0.2.0). The workflow validates metadata, tests and builds the checked-out commit, then creates a GitHub release with the raw JavaScript asset. It refuses existing tags/releases. This is a deliberate manual publishing gate; merging a PR does not publish a release automatically. Increment the package version before subsequent releases.

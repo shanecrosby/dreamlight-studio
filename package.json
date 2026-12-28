@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test",
     "build": "node scripts/build.js",
-    "check:build": "node --check dist/dreamlight-studio-card.js"
+    "check:build": "node --check dist/dreamlight-studio-card.js",
+    "check:release": "node scripts/check-release.js"
   },
   "engines": {
     "node": ">=22"

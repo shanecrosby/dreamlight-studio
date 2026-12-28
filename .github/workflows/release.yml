@@ -1,0 +1,46 @@
+name: Publish Marketplace release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag matching package.json (for example v0.2.0)
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: marketplace-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate release metadata
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: npm run check:release
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:build
+      - name: Publish release with bundled card
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite it."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing to publish against an unverified tag."
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" dist/dreamlight-studio-card.js \
+            --target "$GITHUB_SHA" --title "Dreamlight Studio $RELEASE_TAG" \
+            --notes "Early testing release of Dreamlight Studio. Install as a custom Dashboard repository in Home Assistant Marketplace. See README for configuration and known limitations."
