@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased (0.2.0 prototype)
+## 0.3.0 (testing)
+
+- Add rainbow hue track and dynamic white-to-hue saturation track.
+- Constrain wide layouts, improve control boundaries and separate preset management.
+- Collapse raw Base64 payload under Advanced.
+- Preserve the themed card host across editor rebuilds.
+- Update checkout and setup-node actions to Node 24-based versions.
+
+## 0.2.0 prototype
 
 - Add native Lovelace scene editor card and graphical configuration.
 - Add conditional controls, palette editing/reordering, scene loading and explicit preview.

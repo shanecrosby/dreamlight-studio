@@ -23,10 +23,11 @@ function select(items, value, change) {
   node.addEventListener('change',()=>change(node.value));
   return node;
 }
-function range(min,max,value,change) {
+function range(min,max,value,change,kind = '') {
   const row = el('span',null,{class:'range'});
   const input = el('input',null,{type:'range',min,max,step:1});
   input.value = value;
+  if (kind) input.classList.add('colour-range',kind);
   const output = el('output',value);
   input.addEventListener('input',()=>{output.textContent=input.value;change(Number(input.value));});
   row.append(input,output);
@@ -55,6 +56,7 @@ export class DreamlightStudioCard extends HTMLElement {
     this._presetSignature = null;
     this._presetRefreshPending = false;
     this._presetGeneration = 0;
+    this._debugOpen = false;
   }
   static getConfigElement() { return document.createElement('dreamlight-studio-editor'); }
   static getStubConfig() { return {name:'Dreamlight Studio',light_entity:'',scene_entity:''}; }
@@ -252,16 +254,25 @@ export class DreamlightStudioCard extends HTMLElement {
     this._preview.style.opacity = String(this._scene.brightness/100);
     this._swatches.forEach((node,i)=>{node.style.background=colour(palette[i]);});
     this._payload.textContent = encodeScene(this._scene);
+    this._saturationTrack.style.setProperty('--selected-hue', 'hsl('+palette[this._selected][0]+', 100%, 50%)');
   }
   _render() {
     if (!this._config) return;
     const root = this.shadowRoot;
     const scene = this._scene;
     const spec = animations[scene.animation-1];
-    const card = el('ha-card');
-    card.append(el('h2',this._config.name || 'Dreamlight Studio'));
-    const body = el('div',null,{class:'body'});
-    card.append(body);
+    // Keep the themed ha-card and stylesheet mounted across editor changes.
+    // Replacing the themed host on every load can lose theme-specific styling.
+    if (!this._card) {
+      this._card = el('ha-card');
+      this._heading = el('h2');
+      this._body = el('div',null,{class:'body'});
+      this._card.append(this._heading,this._body);
+      root.replaceChildren(el('style',styles),this._card);
+    }
+    this._heading.textContent=this._config.name || 'Dreamlight Studio';
+    const body=this._body;
+    body.replaceChildren();
     this._deviceStatus = el('div',null,{class:'muted'});
     this._power = button('Turn on',()=>{
       const light = this._hass?.states[this._config.light_entity];
@@ -273,7 +284,12 @@ export class DreamlightStudioCard extends HTMLElement {
     });
     const top = el('div',null,{class:'actions'});
     top.append(this._power,this._loadButton);
-    body.append(this._deviceStatus,top);
+    const header=el('div',null,{class:'device-header'});
+    header.append(this._deviceStatus,top);
+    body.append(header);
+    const editor=el('section',null,{class:'section','aria-label':'Animation editor'});
+    editor.append(el('h3','Animation settings'));
+    body.append(editor);
     const controls = el('div',null,{class:'controls'});
     controls.append(field('Animation',select(animations.map(a=>[a.id,a.name]),scene.animation,value=>{
       this._scene = normaliseScene({...scene,animation:Number(value),variant:0,reverse:false,segmented:true});
@@ -284,7 +300,7 @@ export class DreamlightStudioCard extends HTMLElement {
     if (spec.variants.length) controls.append(field('Variant',select(spec.variants.map((name,i)=>[i,name]),scene.variant,value=>{scene.variant=Number(value);this._updatePreview();})));
     controls.append(field('Speed (%)',range(1,100,scene.speed,value=>{scene.speed=value;this._updatePreview();})),
       field('Brightness (%)',range(1,100,scene.brightness,value=>{scene.brightness=value;this._updatePreview();})));
-    body.append(controls,el('h3','Colour palette'));
+    editor.append(controls,el('h3','Colour palette'));
     const swatches = el('div',null,{class:'swatches'});
     this._swatches = scene.palette.map((_,i)=>{
       const node = button(String(i+1),()=>{this._selected=i;this._render();});
@@ -295,11 +311,13 @@ export class DreamlightStudioCard extends HTMLElement {
       return node;
     });
     swatches.append(button('+',()=>{scene.palette.push([180,100]);this._selected=scene.palette.length-1;this._render();},scene.palette.length>=8));
-    body.append(swatches);
+    editor.append(swatches);
     const i = this._selected;
     const edit = el('div',null,{class:'controls'});
-    edit.append(field('Hue (°)',range(0,360,scene.palette[i][0],value=>{scene.palette[i][0]=value;this._updatePreview();})),
-      field('Saturation (%)',range(0,100,scene.palette[i][1],value=>{scene.palette[i][1]=value;this._updatePreview();})));
+    const hue=range(0,360,scene.palette[i][0],value=>{scene.palette[i][0]=value;this._updatePreview();},'hue');
+    const saturation=range(0,100,scene.palette[i][1],value=>{scene.palette[i][1]=value;this._updatePreview();},'saturation');
+    this._saturationTrack=saturation.querySelector('input');
+    edit.append(field('Hue (°)',hue),field('Saturation (%)',saturation));
     const reorder = el('div',null,{class:'actions'});
     const move = offset => {
       const next=i+offset;
@@ -308,21 +326,27 @@ export class DreamlightStudioCard extends HTMLElement {
     };
     reorder.append(button('Move left',()=>move(-1),i===0),button('Move right',()=>move(1),i===scene.palette.length-1),
       button('Remove colour',()=>{scene.palette.splice(i,1);this._selected=Math.min(i,scene.palette.length-1);this._render();},scene.palette.length===1));
-    body.append(edit,reorder,el('div','Palette preview (not an animation simulation)',{class:'muted'}));
+    editor.append(edit,reorder,el('div','Palette preview (not an animation simulation)',{class:'muted'}));
     this._preview = el('div',null,{class:'preview','aria-label':'Approximate palette preview'});
     this._payload = el('code',null,{class:'payload'});
     this._applyButton = button('Preview on light',()=>this._apply());
     this._applyButton.className='primary';
-    body.append(this._preview,this._payload,this._applyButton);
+    const debug=el('details',null,{class:'debug'});
+    debug.open=this._debugOpen;
+    debug.append(el('summary','Advanced · Base64 payload'),this._payload);
+    debug.addEventListener('toggle',()=>{this._debugOpen=debug.open;});
+    editor.append(this._preview,this._applyButton,debug);
     this._builtin = null;
     this._builtinSignature = null;
     if (this._config.preset_entity) {
       this._builtin = select([], '', option=>{
         if (option) this._call('select','select_option',{entity_id:this._config.preset_entity,option});
       });
-      body.append(field('Built-in scene',this._builtin));
+      editor.append(field('Built-in scene',this._builtin));
     }
-    body.append(el('h3','Saved Home Assistant scenes'));
+    const presets=el('section',null,{class:'section presets','aria-label':'Saved scenes'});
+    presets.append(el('h3','Saved Home Assistant scenes'));
+    body.append(presets);
     this._nameInput = el('input',null,{type:'text',placeholder:'Preset name',maxlength:80});
     this._nameInput.value=this._presetName;
     this._nameInput.addEventListener('input',()=>{this._presetName=this._nameInput.value;this._refreshPresetControls();});
@@ -353,10 +377,8 @@ export class DreamlightStudioCard extends HTMLElement {
     this._refreshPresetButton=button('Refresh presets',()=>{this._presetRefreshPending=true;this._checkPresets();});
     manage.append(this._loadPresetButton,this._activatePresetButton,this._deletePresetButton,this._refreshPresetButton);
     this._status=el('div',this._message,{class:'status',role:'status','aria-live':'polite'});
-    body.append(field('Preset',this._savedSelect),manage,save,
+    presets.append(field('Preset',this._savedSelect),manage,save,
       el('div','Presets are shared native scenes. Configuration access may require administrator permissions.',{class:'muted'}),this._status);
-    const style=el('style',styles);
-    root.replaceChildren(style,card);
     this._updatePreview();
     this._refreshDevice();
   }
