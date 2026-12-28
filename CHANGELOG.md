@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (testing)
+
+- Add native browser modal popup triggered by Lovelace custom actions, sharing the existing editor.
+- Add viewport scrolling for panel views and an explicit scrolling option for custom layouts.
+- Use Home Assistant's native configuration form and domain-filtered entity selectors.
+- Retain standalone card support and existing protocol/presets.
+
 ## 0.3.0 (testing)
 
 - Add rainbow hue track and dynamic white-to-hue saturation track.
