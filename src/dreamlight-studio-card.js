@@ -1,7 +1,8 @@
 import { animations } from './animations.js';
 import { encodeScene, decodeScene } from './protocol.js';
 import { DreamlightStudioEditor } from './dreamlight-studio-editor.js';
-import { normaliseScene, defaultScene, validateConfig, presetKey } from './studio-state.js';
+import { normaliseScene, defaultScene, validateConfig } from './studio-state.js';
+import { discoverPresets, createNativePreset, updateNativePreset, deleteNativePreset } from './native-presets.js';
 import { styles } from './styles.js';
 
 const el = (tag, text, attrs = {}) => {
@@ -50,6 +51,10 @@ export class DreamlightStudioCard extends HTMLElement {
     this._presetName = '';
     this._saved = [];
     this._savedChoice = '';
+    this._presetBusy = false;
+    this._presetSignature = null;
+    this._presetRefreshPending = false;
+    this._presetGeneration = 0;
   }
   static getConfigElement() { return document.createElement('dreamlight-studio-editor'); }
   static getStubConfig() { return {name:'Dreamlight Studio',light_entity:'',scene_entity:''}; }
@@ -64,16 +69,21 @@ export class DreamlightStudioCard extends HTMLElement {
       this._message = '';
       this._presetName = '';
       this._savedChoice = '';
-      this._readPresets();
+      this._saved = [];
+      this._presetSignature = null;
+      this._presetGeneration++;
+      this._presetRefreshPending = true;
       this._tryInitialise();
     }
     this._render();
+    this._checkPresets();
   }
   set hass(hass) {
     this._hass = hass;
     if (!this._config) return;
     if (this._tryInitialise()) this._render();
     else this._refreshDevice();
+    this._checkPresets();
   }
   getCardSize() { return 7; }
   _tryInitialise() {
@@ -94,34 +104,96 @@ export class DreamlightStudioCard extends HTMLElement {
     this._selected = 0;
     this._message = decoded.warnings.length ? 'Loaded with warnings; applying will clear unsupported flags: ' + decoded.warnings.join('; ') : 'Scene loaded.';
   }
-  _readPresets() {
-    this._saved = [];
-    try {
-      const data = JSON.parse(localStorage.getItem(presetKey(this._config)) || '[]');
-      if (!Array.isArray(data)) throw new Error('Invalid preset store');
-      this._saved = data.filter(p => p && typeof p.name === 'string' && typeof p.payload === 'string');
-    } catch (err) { this._message = 'Could not read browser presets: ' + err.message; }
+  _checkPresets() {
+    if (!this._hass || !this._config) return;
+    // Scene reloads and registry changes invalidate the discovery cache.
+    const signature = JSON.stringify(Object.values(this._hass.states || {})
+      .filter(s => s.entity_id?.startsWith('scene.') && String(s.attributes?.id || '').startsWith('dreamlight_studio_'))
+      .map(s => [s.entity_id,s.attributes.id,s.attributes.friendly_name,s.last_updated]).sort((a,b)=>a[0].localeCompare(b[0])));
+    if (signature !== this._presetSignature) {
+      this._presetSignature = signature;
+      this._presetRefreshPending = true;
+    }
+    if (this._presetRefreshPending && !this._presetBusy) this._refreshPresets();
   }
-  _writePresets(next) {
+  async _refreshPresets() {
+    if (!this._hass || this._presetBusy) return;
+    this._presetRefreshPending = false;
+    this._presetBusy = true;
+    const generation = this._presetGeneration;
+    this._refreshPresetControls();
     try {
-      localStorage.setItem(presetKey(this._config),JSON.stringify(next));
-      this._saved = next;
-      return true;
-    } catch (err) { this._message = 'Could not save browser presets: ' + err.message; return false; }
+      const result = await discoverPresets(this._hass,this._config.scene_entity);
+      if (generation !== this._presetGeneration) return;
+      this._saved = result.presets;
+      if (!this._saved.some(p=>p.id===this._savedChoice)) this._savedChoice = '';
+      if (result.failures) this._setMessage('Some presets could not be read. Check scene configuration permissions and refresh.');
+    } catch (err) {
+      if (generation === this._presetGeneration) this._setMessage('Preset discovery failed: '+(err?.message || String(err)));
+    } finally {
+      this._presetBusy = false;
+      this._refreshPresetControls();
+      this._checkPresets();
+    }
   }
-  _savePreset() {
-    const name = this._presetName.trim();
-    if (!name) { this._setMessage('Enter a preset name first.'); return; }
+  async _presetAction(action) {
+    if (this._presetBusy || !this._hass) return;
+    const generation = this._presetGeneration;
+    const entity = this._config.scene_entity;
+    const hass = this._hass;
+    const chosen = this._saved.find(p=>p.id===this._savedChoice);
+    if (action !== 'create' && !chosen) return;
+    if (action === 'delete' && !window.confirm('Delete Home Assistant scene "'+chosen.name+'"? Automations referencing it may stop working.')) return;
+    if (action === 'update' && !window.confirm('Replace the saved name and animation for "'+chosen.name+'"?')) return;
+    this._presetBusy = true;
+    this._refreshPresetControls();
     try {
-      const payload = encodeScene(this._scene);
-      if (this._saved.some(p => p.name === name)) { this._setMessage('That name already exists. Choose a different name or delete the old preset.'); return; }
-      if (this._writePresets([...this._saved,{name,payload}])) {
-        this._savedChoice = name;
-        this._presetName = '';
-        this._message = 'Preset saved in this browser.';
+      if (action === 'create') {
+        const result = await createNativePreset(hass,entity,this._presetName,encodeScene(this._scene));
+        if (generation === this._presetGeneration) {
+          this._savedChoice=result.id;
+          this._presetName='';
+          this._setMessage('Native scene created. Refresh presets if it has not appeared yet.');
+        }
+      } else if (action === 'update') {
+        await updateNativePreset(hass,entity,chosen,this._presetName,encodeScene(this._scene));
+        if (generation === this._presetGeneration) this._setMessage('Native scene updated.');
+      } else if (action === 'delete') {
+        await deleteNativePreset(hass,entity,chosen);
+        if (generation === this._presetGeneration) {
+          this._savedChoice='';
+          this._presetName='';
+          this._setMessage('Native scene deleted.');
+        }
       }
-    } catch (err) { this._message = err.message; }
-    this._render();
+    } catch (err) {
+      if (generation === this._presetGeneration) this._setMessage('Preset operation failed: '+(err?.message || String(err)));
+    } finally {
+      this._presetBusy=false;
+      this._presetRefreshPending=true;
+      this._refreshPresetControls();
+      this._checkPresets();
+    }
+  }
+  _refreshPresetControls() {
+    if (!this._savedSelect) return;
+    const chosen = this._saved.find(p=>p.id===this._savedChoice);
+    const signature=JSON.stringify(this._saved.map(p=>[p.id,p.name]));
+    if (this._savedOptionsSignature!==signature) {
+      this._savedSelect.replaceChildren(el('option','Choose saved preset',{value:''}));
+      for (const p of this._saved) this._savedSelect.append(el('option',p.name,{value:p.id}));
+      this._savedOptionsSignature=signature;
+    }
+    this._savedSelect.value=chosen?.id || '';
+    this._savedSelect.disabled=this._presetBusy;
+    if (this._nameInput.value!==this._presetName) this._nameInput.value=this._presetName;
+    this._nameInput.disabled=this._presetBusy;
+    this._createPresetButton.disabled=this._presetBusy || !this._hass || !this._presetName.trim();
+    this._updatePresetButton.disabled=this._presetBusy || !chosen || !this._presetName.trim();
+    this._deletePresetButton.disabled=this._presetBusy || !chosen;
+    this._loadPresetButton.disabled=this._presetBusy || !chosen;
+    this._activatePresetButton.disabled=this._presetBusy || this._busy || !chosen || !this._hass?.states[chosen.entityId];
+    this._refreshPresetButton.disabled=this._presetBusy || !this._hass;
   }
   _setMessage(message) {
     this._message = message;
@@ -150,6 +222,7 @@ export class DreamlightStudioCard extends HTMLElement {
   }
   _refreshDevice() {
     if (!this._power) return;
+    this._refreshPresetControls();
     const states = this._hass?.states || {};
     const light = states[this._config.light_entity];
     const scene = states[this._config.scene_entity];
@@ -249,24 +322,39 @@ export class DreamlightStudioCard extends HTMLElement {
       });
       body.append(field('Built-in scene',this._builtin));
     }
-    body.append(el('h3','Saved presets (this browser)'));
-    const name = el('input',null,{type:'text',placeholder:'Preset name',maxlength:80});
-    name.value=this._presetName;
-    name.addEventListener('input',()=>{this._presetName=name.value;});
+    body.append(el('h3','Saved Home Assistant scenes'));
+    this._nameInput = el('input',null,{type:'text',placeholder:'Preset name',maxlength:80});
+    this._nameInput.value=this._presetName;
+    this._nameInput.addEventListener('input',()=>{this._presetName=this._nameInput.value;this._refreshPresetControls();});
     const save = el('div',null,{class:'actions'});
-    save.append(field('Name',name),button('Save',()=>this._savePreset()));
-    const saved = select([['','Choose saved preset'],...this._saved.map(p=>[p.name,p.name])],this._savedChoice,value=>{this._savedChoice=value;this._render();});
+    this._createPresetButton=button('Save new',()=>this._presetAction('create'));
+    this._updatePresetButton=button('Update selected',()=>this._presetAction('update'));
+    save.append(field('Name',this._nameInput),this._createPresetButton,this._updatePresetButton);
+    this._savedSelect = select([], '', value=>{
+      this._savedChoice=value;
+      this._presetName=this._saved.find(p=>p.id===value)?.name || '';
+      this._refreshPresetControls();
+    });
+    this._savedOptionsSignature=null;
     const manage = el('div',null,{class:'actions'});
-    const chosen = this._saved.find(p=>p.name===this._savedChoice);
-    manage.append(field('Preset',saved),button('Load',()=>{
-      try {this._loadPayload(chosen.payload);this._render();}
+    this._loadPresetButton=button('Load for editing',()=>{
+      const chosen=this._saved.find(p=>p.id===this._savedChoice);
+      if (!chosen) return;
+      try {this._loadPayload(chosen.payload);this._presetName=chosen.name;this._render();}
       catch(err){this._setMessage('Invalid saved scene: '+err.message);}
-    },!chosen),button('Delete',()=>{
-      if(this._writePresets(this._saved.filter(p=>p.name!==this._savedChoice))) {this._savedChoice='';this._message='Preset deleted.';}
-      this._render();
-    },!chosen));
+    });
+    this._activatePresetButton=button('Activate',()=>{
+      const chosen=this._saved.find(p=>p.id===this._savedChoice);
+      if (chosen && this._hass?.states[chosen.entityId]?.attributes?.id===chosen.id)
+        this._call('scene','turn_on',{entity_id:chosen.entityId});
+      else this._setMessage('Scene changed. Refresh presets before activation.');
+    });
+    this._deletePresetButton=button('Delete',()=>this._presetAction('delete'));
+    this._refreshPresetButton=button('Refresh presets',()=>{this._presetRefreshPending=true;this._checkPresets();});
+    manage.append(this._loadPresetButton,this._activatePresetButton,this._deletePresetButton,this._refreshPresetButton);
     this._status=el('div',this._message,{class:'status',role:'status','aria-live':'polite'});
-    body.append(save,manage,this._status);
+    body.append(field('Preset',this._savedSelect),manage,save,
+      el('div','Presets are shared native scenes. Configuration access may require administrator permissions.',{class:'muted'}),this._status);
     const style=el('style',styles);
     root.replaceChildren(style,card);
     this._updatePreview();
