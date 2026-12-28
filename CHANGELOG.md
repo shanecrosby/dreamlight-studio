@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 (testing)
+
+- Allow built-in scene selection when a custom animation leaves the select entity in the unknown state, provided options exist.
+- Keep unavailable or missing select entities disabled.
+- Improve popup typography, theme surfaces, native control colour scheme and long-title wrapping.
+- Add four regression tests covering built-in scene availability.
+
 ## 0.4.0 (testing)
 
 - Add native browser modal popup triggered by Lovelace custom actions, sharing the existing editor.
