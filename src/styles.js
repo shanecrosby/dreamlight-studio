@@ -1,6 +1,9 @@
 export const styles = `
 :host { display:block; color:var(--primary-text-color,#222); }
 ha-card { overflow:hidden; color:var(--primary-text-color,#222); }
+:host([viewport-scroll]) ha-card { max-height:var(--studio-available-height,calc(100vh - 100px)); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+:host([dialog-mode]) ha-card { background:transparent; border:0; box-shadow:none; }
+:host([dialog-mode]) h2[hidden] { display:none; }
 h2 { font-size:var(--ha-card-header-font-size,22px); font-weight:500; margin:0; padding:16px 16px 0; color:var(--ha-card-header-color,var(--primary-text-color)); }
 h3 { font-size:16px; margin:0; font-weight:600; }
 .body { display:grid; gap:16px; padding:16px; max-width:760px; margin:0 auto; box-sizing:border-box; }
