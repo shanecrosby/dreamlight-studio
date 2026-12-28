@@ -4,7 +4,8 @@
 
 - Add native Lovelace scene editor card and graphical configuration.
 - Add conditional controls, palette editing/reordering, scene loading and explicit preview.
-- Add power, built-in scene selection and browser-local named presets.
+- Add power, built-in scene selection and persistent native Home Assistant scene presets.
+- Add native scene discovery, creation, update, activation and confirmed deletion with ownership checks.
 - Add dependency-free single-file build, state tests and manual installation instructions.
 
 ## 0.1.0 foundation
