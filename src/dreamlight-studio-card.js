@@ -1,7 +1,7 @@
 import { animations } from './animations.js';
 import { encodeScene, decodeScene } from './protocol.js';
 import { installStudioDialogListener } from './dialog.js';
-import { normaliseScene, defaultScene, validateConfig } from './studio-state.js';
+import { normaliseScene, defaultScene, validateConfig, canSelectBuiltin } from './studio-state.js';
 import { discoverPresets, createNativePreset, updateNativePreset, deleteNativePreset } from './native-presets.js';
 import { styles } from './styles.js';
 
@@ -278,8 +278,9 @@ export class DreamlightStudioCard extends HTMLElement {
         for (const name of opts) this._builtin.append(el('option',name,{value:name}));
         this._builtinSignature = signature;
       }
-      this._builtin.value = opts.includes(preset?.state) ? preset.state : '';
-      this._builtin.disabled = this._busy || !available(preset) || !opts.length;
+      const selected = opts.includes(preset?.state) ? preset.state : '';
+      if (this._builtin.value !== selected) this._builtin.value = selected;
+      this._builtin.disabled = !canSelectBuiltin(preset,this._busy);
     }
   }
   _updatePreview() {
