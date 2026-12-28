@@ -4,14 +4,14 @@ A Home Assistant Lovelace custom card for editing Tuya Dreamlight animations loc
 
 ## Status
 
-Early testing prototype. Marketplace installation is available once the first GitHub release is published. The card has not yet completed frontend and device testing.
+Early testing release. Marketplace installation and initial card functionality were tested on the original Mirabella device with v0.2.0. The v0.3.0 interface changes still require browser and device validation.
 
 The protocol was experimentally tested on a Mirabella Genio Pixel LED Ambient Bar using the Tuya Local `dreamlight_rgb_strip` profile. Other devices may use different protocols. The card itself requires browser and hardware validation.
 
 ## Features
 
 - Sixteen animation types with contextual direction, segmentation and variant controls.
-- Speed and brightness sliders, editable and reorderable palettes of one to eight colours (minimum is provisional).
+- Speed and brightness sliders, gradient hue and saturation controls, editable and reorderable palettes of one to eight colours (minimum is provisional).
 - Load the current compatible scene, explicit live preview, server-backed native scene presets and built-in scene selection.
 - Power control, theme-aware responsive frontend and graphical configuration.
 - No runtime dependencies, no direct connection to Tuya services.
@@ -65,7 +65,7 @@ The card attempts to decode the current custom scene once available. Load curren
 
 Presets are persistent native Home Assistant scenes, shared across browsers and included in normal configuration backups. Save new creates a scene, Load for editing replaces the draft, Activate calls scene.turn_on, and Update selected replaces the selected scene with the current draft and name after confirmation. Delete requires confirmation; existing automation references may break. Refresh presets retries discovery. The card discovers scenes by the dreamlight_studio_ configuration ID prefix, verifies that they contain only the configured Scene text entity with a compatible payload, and rechecks ownership and changes before update/delete. Existing scenes created outside the card are not imported automatically. If a device entity is renamed, its stored scenes may need manual repair. No browser-local preset migration is provided for the unreleased prototype. Scene configuration API access may require administrator privileges; non-admin discovery and management have not been verified. Scene activation through Home Assistant remains subject to entity permissions. Native scene creation requires writable scenes.yaml and the standard scene configuration API. The API is an internal frontend API and could change in future Home Assistant versions.
 
-The on-screen gradient is an approximate palette representation, not a simulation of the physical animation. Service success is not confirmation of hardware behaviour.
+The editor is width-constrained on wide dashboards and the raw Base64 payload is available under Advanced. The on-screen gradient is an approximate palette representation, not a simulation of the physical animation. Service success is not confirmation of hardware behaviour.
 
 ## Development
 
@@ -79,4 +79,4 @@ Browser and hardware validation, accessibility and older iPad testing, and event
 
 ## Publishing a release
 
-After merging the desired changes into main, ensure CI passes and package.json has the intended version. Open Actions → Publish Marketplace release → Run workflow on main, entering the matching tag (for example v0.2.0). The workflow validates metadata, tests and builds the checked-out commit, then creates a GitHub release with the raw JavaScript asset. It refuses existing tags/releases. This is a deliberate manual publishing gate; merging a PR does not publish a release automatically. Increment the package version before subsequent releases.
+After merging the desired changes into main, ensure CI passes and package.json has the intended version. Open Actions → Publish Marketplace release → Run workflow on main, entering the matching tag (for example v0.3.0). The workflow validates metadata, tests and builds the checked-out commit, then creates a GitHub release with the raw JavaScript asset. It refuses existing tags/releases. This is a deliberate manual publishing gate; merging a PR does not publish a release automatically. Increment the package version before subsequent releases.
